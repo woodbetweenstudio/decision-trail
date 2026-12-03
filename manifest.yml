@@ -1,0 +1,292 @@
+modules:
+  jira:issuePanel:
+    - key: decision-trail-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Trail
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectPage:
+    - key: decision-trail-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Trail
+  rovo:agent:
+    - key: decision-trail-agent
+      name: Decision Trail
+      description: Finds, records and reviews the decisions behind your Jira work, so
+        nobody has to ask "why did we do it this way?" twice.
+      prompt: resource:agent-resource;prompts/decision-trail-agent.txt
+      conversationStarters:
+        - Why did we choose this approach for this issue?
+        - Which decisions are due for review?
+        - Record a decision on this issue
+        - What decisions did the team make about onboarding?
+      actions:
+        - find-decisions
+        - get-decision
+        - record-decision
+        - supersede-decision
+        - reverse-decision
+        - review-decision
+        - list-reviews-due
+      skills:
+        - decision-trail-keeper
+  rovo:skill:
+    - key: decision-trail-keeper
+      source:
+        dir: skills/decision-trail-keeper
+      dependencies:
+        tools:
+          - find-decisions
+          - get-decision
+          - list-reviews-due
+          - review-decision
+  rovo:mcp:
+    - key: decision-trail-mcp
+      name: Decision Trail
+      tools:
+        - find-decisions
+        - get-decision
+        - record-decision
+        - supersede-decision
+        - reverse-decision
+        - review-decision
+        - list-reviews-due
+  scheduledTrigger:
+    - key: decision-review-sweep
+      function: sweep
+      interval: day
+  action:
+    - key: find-decisions
+      name: Find decisions
+      function: find-decisions-fn
+      actionVerb: GET
+      description: |
+        Search recorded decisions. Filter by words, Jira issue key, project key or status
+        (active, superseded, reversed). Returns short summaries, newest first, and only
+        decisions on issues the user can see. Use it before answering any "why did we..." question.
+      inputs:
+        query:
+          title: Search words
+          type: string
+          required: false
+          description: Words that should appear in the decision title, decision, reasons
+            or alternatives.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: A Jira issue key like ABC-123 to list that issue's decisions.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: A Jira project key like ABC.
+        status:
+          title: Status
+          type: string
+          required: false
+          description: One of active, superseded or reversed.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of results, 1 to 25. Default 10.
+    - key: get-decision
+      name: Get decision
+      function: get-decision-fn
+      actionVerb: GET
+      description: |
+        Get one decision in full: what was decided, the reasons, the alternatives, who decided,
+        and the history of decisions it replaced or was replaced by. Use an id from find-decisions.
+      inputs:
+        decisionId:
+          title: Decision id
+          type: string
+          required: true
+          description: The decision id returned by find-decisions or list-reviews-due.
+    - key: record-decision
+      name: Record decision
+      function: record-decision-fn
+      actionVerb: CREATE
+      description: |
+        Record a new decision on a Jira issue and add a comment about it on that issue. Call only
+        when the user clearly asks to record a decision, after confirming the title, what was
+        decided and why with them. Never invent the reasons.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue the decision belongs to, like ABC-123.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: A short title, up to 120 characters.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: What was decided, in one or two sentences.
+        rationale:
+          title: Rationale
+          type: string
+          required: true
+          description: Why it was decided, as the user said it.
+        alternatives:
+          title: Alternatives
+          type: string
+          required: false
+          description: Other options that were considered, if the user mentioned any.
+        reviewDate:
+          title: Review date
+          type: string
+          required: false
+          description: A date to revisit the decision, written YYYY-MM-DD, today or later.
+    - key: supersede-decision
+      name: Supersede decision
+      function: supersede-decision-fn
+      actionVerb: UPDATE
+      description: |
+        Replace an active decision with a new one. The old one is marked superseded and linked to
+        the new one. Call only when the user asks, with the new decision's details confirmed.
+      inputs:
+        decisionId:
+          title: Decision id
+          type: string
+          required: true
+          description: The id of the active decision being replaced.
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Title of the new decision.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: What is now decided.
+        rationale:
+          title: Rationale
+          type: string
+          required: true
+          description: Why the old decision is being replaced.
+        alternatives:
+          title: Alternatives
+          type: string
+          required: false
+          description: Other options considered.
+        reviewDate:
+          title: Review date
+          type: string
+          required: false
+          description: A date to revisit the new decision, YYYY-MM-DD.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Issue for the new decision. Defaults to the old decision's issue.
+    - key: reverse-decision
+      name: Reverse decision
+      function: reverse-decision-fn
+      actionVerb: UPDATE
+      description: |
+        Mark an active decision as reversed, with a reason, without replacing it. Call only when the
+        user asks for it.
+      inputs:
+        decisionId:
+          title: Decision id
+          type: string
+          required: true
+          description: The id of the active decision.
+        reason:
+          title: Reason
+          type: string
+          required: true
+          description: Why it is being reversed, as the user said it.
+    - key: review-decision
+      name: Review decision
+      function: review-decision-fn
+      actionVerb: UPDATE
+      description: |
+        Record that an active decision was reviewed and still holds, and optionally set the next review date.
+        Call only when the user says the decision still holds.
+      inputs:
+        decisionId:
+          title: Decision id
+          type: string
+          required: true
+          description: The id of the active decision.
+        newReviewDate:
+          title: Next review date
+          type: string
+          required: false
+          description: The next review date, YYYY-MM-DD. Leave out for none.
+        note:
+          title: Note
+          type: string
+          required: false
+          description: A short note on the review.
+    - key: list-reviews-due
+      name: List reviews due
+      function: list-reviews-due-fn
+      actionVerb: GET
+      description: |
+        List active decisions whose review date is today, past, or within the next N days, soonest first.
+      inputs:
+        withinDays:
+          title: Within days
+          type: integer
+          required: false
+          description: How many days ahead to look, 0 to 365. Default 14.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Limit to one Jira project.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: sweep
+      handler: index.sweepReviews
+    - key: find-decisions-fn
+      handler: index.findDecisions
+    - key: get-decision-fn
+      handler: index.getDecision
+    - key: record-decision-fn
+      handler: index.recordDecision
+    - key: supersede-decision-fn
+      handler: index.supersedeDecision
+    - key: reverse-decision-fn
+      handler: index.reverseDecision
+    - key: review-decision-fn
+      handler: index.reviewDecision
+    - key: list-reviews-due-fn
+      handler: index.listReviewsDue
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-resource
+    path: resource/agent
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+app:
+  runtime:
+    name: nodejs22.x
+  rovo:
+    tag: dtrail
+    description: Record, find and review the decisions behind Jira issues
+    keywords:
+      - decisions
+      - rationale
+      - review
+  id: ari:cloud:ecosystem::app/aa14e647-e58a-4d4d-b562-2dddc1174d8c

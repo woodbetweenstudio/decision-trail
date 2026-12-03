@@ -1,0 +1,7 @@
+node_modules/
+.forge/
+*.log
+.forge_token
+*.token
+.env*
+.forge-cli/
