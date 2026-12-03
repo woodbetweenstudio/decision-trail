@@ -71,7 +71,12 @@ const App = () => {
     setBusy(false);
   };
 
-  const field = (name) => (event) => setForm({ ...form, [name]: event.target.value });
+  // Inputs are uncontrolled (defaultValue) so the host never overwrites what is typed, and updates are functional: the host can deliver several keystrokes before a re-render, and
+  // setForm({...form}) from a stale closure would drop characters.
+  const field = (name) => (event) => {
+    const value = event.target.value;
+    setForm((current) => ({ ...current, [name]: value }));
+  };
 
   return (
     <Stack space="space.200">
@@ -103,15 +108,15 @@ const App = () => {
           <Stack space="space.100">
             <Heading size="medium">Record a decision on {form.issueKey}</Heading>
             <Label labelFor="title">Title</Label>
-            <Textfield id="title" maxLength={120} value={form.title} onChange={field("title")} />
+            <Textfield id="title" maxLength={120} defaultValue={form.title} onChange={field("title")} />
             <Label labelFor="decision">What was decided</Label>
-            <TextArea id="decision" value={form.decision} onChange={field("decision")} />
+            <TextArea id="decision" defaultValue={form.decision} onChange={field("decision")} />
             <Label labelFor="rationale">Why</Label>
-            <TextArea id="rationale" value={form.rationale} onChange={field("rationale")} />
+            <TextArea id="rationale" defaultValue={form.rationale} onChange={field("rationale")} />
             <Label labelFor="alternatives">Alternatives considered (optional)</Label>
-            <TextArea id="alternatives" value={form.alternatives} onChange={field("alternatives")} />
+            <TextArea id="alternatives" defaultValue={form.alternatives} onChange={field("alternatives")} />
             <Label labelFor="reviewDate">Review by (optional)</Label>
-            <DatePicker id="reviewDate" onChange={(value) => setForm({ ...form, reviewDate: value })} />
+            <DatePicker id="reviewDate" onChange={(value) => setForm((current) => ({ ...current, reviewDate: value }))} />
             <Inline space="space.100">
               <Button appearance="primary" isDisabled={busy} onClick={() => run(form.supersedesId ? "supersede" : "record", { ...form, decisionId: form.supersedesId }, "Decision recorded.")}>
                 {form.supersedesId ? "Replace the old decision" : "Save decision"}
@@ -126,7 +131,7 @@ const App = () => {
         <Box padding="space.200" backgroundColor="color.background.neutral">
           <Stack space="space.100">
             <Label labelFor="reason">Why is this decision being reversed?</Label>
-            <TextArea id="reason" onChange={(event) => setReversing({ ...reversing, reason: event.target.value })} />
+            <TextArea id="reason" onChange={(event) => { const value = event.target.value; setReversing((current) => ({ ...current, reason: value })); }} />
             <Inline space="space.100">
               <Button appearance="danger" isDisabled={busy} onClick={() => run("reverse", { decisionId: reversing.id, reason: reversing.reason }, "Decision reversed.")}>Reverse decision</Button>
               <Button onClick={() => setReversing(null)}>Cancel</Button>
