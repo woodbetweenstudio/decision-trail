@@ -40,8 +40,12 @@ const App = () => {
       invoke("list", { ...filter, status: status || undefined, query: query || undefined }),
       invoke("due", { projectKey, withinDays: 30 }),
     ]);
-    setDecisions(list.ok ? list.decisions : []);
-    setDue(dueList.ok ? dueList.decisions : []);
+    // An empty store is normal, not an error. Only a refusal with a reason is shown.
+    setDecisions(list && list.ok ? list.decisions : []);
+    setDue(dueList && dueList.ok ? dueList.decisions : []);
+    if (list && !list.ok) {
+      setMessage({ appearance: "warning", text: list.reason });
+    }
   }, [issueKey, projectKey, status, query, onIssue]);
 
   useEffect(() => {
@@ -132,7 +136,7 @@ const App = () => {
       ) : null}
 
       {decisions === null ? <Spinner /> : null}
-      {decisions && decisions.length === 0 ? <Text>No decisions match.</Text> : null}
+      {decisions && decisions.length === 0 ? <Text>{query || status !== "active" ? "No decisions match these filters." : "No decisions yet. Use Record a decision on an issue to start the trail."}</Text> : null}
       {(decisions || []).map((d) => (
         <Box key={d.id} padding="space.150" backgroundColor="color.background.input">
           <Stack space="space.075">

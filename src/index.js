@@ -2,9 +2,12 @@
 // DecisionService; all behaviour (and all tests) live in service.js and core.js.
 import { asApp, asUser, route } from "@forge/api";
 import { kvs, WhereConditions } from "@forge/kvs";
-import Resolver from "@forge/resolver";
+import ResolverPackage from "@forge/resolver";
 import { DecisionService } from "./service.js";
 import { KEY_PREFIX, normalizeIssueKey } from "./core.js";
+
+// @forge/resolver is CommonJS; under ESM bundling the default import can be the whole module.
+const Resolver = ResolverPackage.default || ResolverPackage;
 
 const MAX_PAGES = 20; // up to 2,000 decisions per site before a list is cut off
 
